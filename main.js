@@ -1,4 +1,8 @@
-const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, screen, nativeImage, nativeTheme, net, Notification, powerMonitor } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, clipboard, screen, nativeImage, nativeTheme, Notification, powerMonitor } = require('electron');
+
+// fetch di Node al posto di net.fetch di Electron: con risposte 1xx (es. 103 Early Hints) net.fetch
+// lancia un RangeError non intercettabile che fa comparire l'errore "JavaScript error in the main process"
+const httpFetch = (...args) => globalThis.fetch(...args);
 const path = require('path');
 const fs = require('fs');
 const { pathToFileURL, fileURLToPath } = require('url');
@@ -684,7 +688,7 @@ const isAppsScriptUrl = (u) => u.hostname === 'script.google.com'
 
 async function fetchAppsScript(u, key) {
   u.searchParams.set('key', String(key || ''));
-  const res = await net.fetch(u.toString(), { cache: 'no-store' });
+  const res = await httpFetch(u.toString(), { cache: 'no-store' });
   const type = res.headers.get('content-type') || '';
   if (!res.ok || !type.includes('application/json')) {
     return { error: 'Script non raggiungibile: in "Chi ha accesso" deve essere impostato "Chiunque"' };
@@ -702,7 +706,7 @@ ipcMain.handle('sheet:fetch', async (_e, { url, key } = {}) => {
   try {
     const u = new URL(String(url).trim());
     if (isAppsScriptUrl(u)) return await fetchAppsScript(u, key);
-    const res = await net.fetch(sheetCsvUrl(url), { cache: 'no-store' });
+    const res = await httpFetch(sheetCsvUrl(url), { cache: 'no-store' });
     const type = res.headers.get('content-type') || '';
     if (!res.ok || !type.includes('text/csv')) {
       return { error: 'Il foglio è privato: collegalo tramite lo script Google (indirizzo …/exec e chiave), vedi README' };
@@ -751,7 +755,7 @@ let updateNotification = null; // tenuta in vita: se viene raccolta dal garbage 
 
 // { version, mac, win }: nomi degli installer dell'ultima release
 async function fetchLatestManifest() {
-  const res = await net.fetch(LATEST_MANIFEST_URL, { cache: 'no-store' });
+  const res = await httpFetch(LATEST_MANIFEST_URL, { cache: 'no-store' });
   if (!res.ok) throw new Error(`latest.json non disponibile (${res.status})`);
   return res.json();
 }
@@ -863,7 +867,7 @@ const run = (cmd, args) => new Promise((resolve, reject) => {
 });
 
 async function downloadTo(url, file, onProgress) {
-  const res = await net.fetch(url, { cache: 'no-store' });
+  const res = await httpFetch(url, { cache: 'no-store' });
   if (!res.ok) throw new Error(`Download non riuscito (errore ${res.status})`);
   const total = Number(res.headers.get('content-length')) || 0;
   const out = fs.createWriteStream(file);
@@ -1046,7 +1050,7 @@ function sendAsana() {
 async function asanaGet(pathname, params, token = asana.token) {
   const u = new URL(ASANA_API + pathname);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-  const res = await net.fetch(u.toString(), { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, cache: 'no-store' });
+  const res = await httpFetch(u.toString(), { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' }, cache: 'no-store' });
   if (res.status === 401) throw new Error('Token Asana non valido o revocato: inseriscine uno nuovo');
   if (res.status === 429) throw new Error('Troppe richieste ad Asana: riprovo al prossimo controllo');
   if (!res.ok) throw new Error(`Asana non raggiungibile (${res.status})`);
@@ -1056,7 +1060,7 @@ async function asanaGet(pathname, params, token = asana.token) {
 async function asanaPost(pathname, data, params = {}) {
   const u = new URL(ASANA_API + pathname);
   for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
-  const res = await net.fetch(u.toString(), { method: 'POST', body: JSON.stringify({ data }),
+  const res = await httpFetch(u.toString(), { method: 'POST', body: JSON.stringify({ data }),
     headers: { Authorization: `Bearer ${asana.token}`, Accept: 'application/json', 'Content-Type': 'application/json' } });
   const body = await res.json().catch(() => ({}));
   if (res.status === 401) throw new Error('Token Asana non valido o revocato: inseriscine uno nuovo');
@@ -1307,7 +1311,7 @@ class CloudError extends Error {
 }
 
 async function cloudFetch(method, pathname, body, token = cloud.token) {
-  const res = await net.fetch(CLOUD_API + pathname, {
+  const res = await httpFetch(CLOUD_API + pathname, {
     method,
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
