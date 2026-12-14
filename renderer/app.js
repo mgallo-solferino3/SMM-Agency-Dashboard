@@ -2782,6 +2782,16 @@ function renderAdmin(view) {
   if (adminUsers === null) loadAdminUsers();
   const me = cloudState.user.email;
   const roleLabel = (r) => (r === 'admin' ? 'Amministratore' : 'Utente');
+  // Ultimo accesso = ultima chiamata dell'app al server (aggiornato anche dal controllo periodico ogni 2 minuti)
+  const lastSeenLabel = (ts) => {
+    if (!ts) return 'mai';
+    const d = new Date(ts);
+    const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+    const days = Math.round((new Date().setHours(0, 0, 0, 0) - new Date(ts).setHours(0, 0, 0, 0)) / 864e5);
+    if (days === 0) return `oggi alle ${time}`;
+    if (days === 1) return `ieri alle ${time}`;
+    return `${d.toLocaleDateString('it-IT')} alle ${time}`;
+  };
   const invite = () => openForm({ title: 'Invita un collega', submitLabel: 'Invita',
     fields: [
       { name: 'email', label: 'Email @solferino3.it', placeholder: 'nome@solferino3.it' },
@@ -2807,7 +2817,8 @@ function renderAdmin(view) {
             h('div', { style: 'flex:1; min-width:0' },
               h('div', null, x.name || x.email),
               h('div', { class: 'sheet-status' }, x.name ? `${x.email} · ` : '',
-                x.devices ? `${x.devices === 1 ? '1 computer' : `${x.devices} computer`} · ultimo accesso ${new Date(x.lastSeen).toLocaleDateString('it-IT')}` : 'nessun computer collegato')),
+                x.devices ? (x.devices === 1 ? '1 computer' : `${x.devices} computer`) : 'nessun computer collegato',
+                ` · ultimo accesso ${lastSeenLabel(x.lastSeen)}`)),
             h('button', { class: 'ghost small', onclick: () => codeAction(window.api.cloudUserCode(x.email)) }, 'Codice'),
             x.email === me ? h('span', { class: 'tool-group-tag', style: 'margin-left:0' }, `${roleLabel(x.role)} (tu)`) : [
               h('select', { style: 'width:auto; flex:none', onchange: (e) => adminAction(window.api.cloudSetRole(x.email, e.target.value), 'Ruolo aggiornato') },
