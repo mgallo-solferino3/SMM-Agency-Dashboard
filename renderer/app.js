@@ -484,6 +484,7 @@ function render() {
   btn.textContent = editing ? 'Fine' : 'Modifica';
   const view = $('#view');
   view.classList.toggle('editing', editing);
+  view.classList.toggle('is-home', page === 'home');
   view.innerHTML = '';
   const renderers = { home: renderHome, tools: renderTools, idee: renderIdee, todos: renderTodos,
     appunti: renderAppunti, utm: renderUtm, snippets: renderSnippets, preventivo: renderPreventivo,
@@ -567,7 +568,71 @@ function searchAll(q) {
   return out;
 }
 
+// --- Ticker notizie del giorno (comunicazione, social, web marketing): le fonti le legge il processo principale
+// (versione web: il Worker), qui si aggiornano al massimo ogni 20 minuti mentre la home è aperta.
+const gnewsUrl = (q) => `https://news.google.com/rss/search?q=${encodeURIComponent(q)}&hl=it&gl=IT&ceid=IT:it`;
+// Feed proposti nelle impostazioni (quelli con def: true sono attivi finché l'utente non cambia la scelta)
+const NEWS_CATALOG = [
+  { id: 'insidemarketing', source: 'Inside Marketing', url: 'https://www.insidemarketing.it/feed/', def: true },
+  { id: 'ninja', source: 'Ninja', url: 'https://www.ninja.it/articoli/feed/', def: true },
+  // La pagina Flash News di SEOZoom non ha un feed accessibile: si legge da Google News
+  { id: 'seozoom-flash', source: 'SEOZoom Flash News', url: gnewsUrl('site:seozoom.it/flashnews'), def: true, note: 'tramite Google News' },
+  { id: 'seozoom', source: 'SEOZoom Blog', url: 'https://www.seozoom.it/feed/' },
+  { id: 'engage', source: 'Engage', url: gnewsUrl('site:engage.it when:7d'), note: 'tramite Google News' },
+  { id: 'youmark', source: 'YouMark', url: gnewsUrl('site:youmark.it when:7d'), note: 'tramite Google News' },
+  { id: 'primaonline', source: 'Primaonline', url: 'https://www.primaonline.it/feed/' },
+  { id: 'social', source: '', label: 'Novità delle piattaforme social', note: 'Google News, testate varie',
+    url: gnewsUrl('(Instagram OR TikTok OR Meta OR LinkedIn OR YouTube OR Threads) (novità OR funzione OR algoritmo OR aggiornamento OR lancia) when:2d') },
+];
+const NEWS_DEFAULT_IDS = NEWS_CATALOG.filter((f) => f.def).map((f) => f.id);
+const activeNewsFeeds = () => [
+  ...NEWS_CATALOG.filter((f) => state.settings.newsFeeds.includes(f.id)).map((f) => ({ source: f.source, url: f.url })),
+  ...state.settings.newsCustom.map((f) => ({ source: f.source, url: f.url })),
+];
+
+const newsState = { items: [], at: 0, key: '', loading: false, failed: [] };
+function loadNews(force = false) {
+  const feeds = activeNewsFeeds();
+  const key = JSON.stringify(feeds);
+  if (newsState.loading || !window.api.news) return;
+  if (!force && key === newsState.key && Date.now() - newsState.at < 20 * 60e3) return;
+  newsState.loading = true;
+  const done = (r) => {
+    Object.assign(newsState, { items: r?.items || [], failed: r?.failed || [], key, loading: false, at: Date.now() });
+    $('#news-ticker')?.replaceWith(newsTicker());
+  };
+  if (!feeds.length) return done({ items: [] });
+  window.api.news(feeds).then(done, () => done({ items: newsState.items }));
+}
+setInterval(() => { if (page === 'home' && state?.settings.showNews) loadNews(); }, 5 * 60e3);
+
+function newsTime(ms) {
+  const d = new Date(ms);
+  const time = d.toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+  return d.toDateString() === new Date().toDateString() ? time : `ieri ${time}`;
+}
+
+function newsTicker() {
+  const label = h('div', { class: 'ticker-label' }, h('span', { class: 'ticker-dot' }), 'News');
+  const items = newsState.items;
+  if (!items.length) {
+    return h('div', { id: 'news-ticker', class: 'ticker' }, label,
+      h('div', { class: 'ticker-empty' }, !activeNewsFeeds().length ? 'Nessun feed scelto: aggiungili in Impostazioni → Notizie in home'
+        : newsState.loading || !newsState.at ? 'Carico le notizie…' : 'Nessuna notizia recente dai feed scelti'));
+  }
+  // Le notizie compaiono due volte di fila: l'animazione scorre di metà striscia e ricomincia senza salti
+  const entry = (n, copy) => h('a', { class: 'ticker-item', href: n.url, tabindex: copy ? '-1' : '0', 'aria-hidden': copy ? 'true' : null,
+    title: `${n.title}\n${n.source} · ${newsTime(n.date)}`,
+    onclick: (e) => { e.preventDefault(); window.api.openExternal(n.url, '', ''); } },
+    h('span', { class: 'ticker-source' }, n.source), h('span', { class: 'ticker-title' }, n.title),
+    h('span', { class: 'ticker-time' }, newsTime(n.date)));
+  const track = h('div', { class: 'ticker-track', style: `animation-duration:${Math.max(40, items.length * 8)}s` },
+    ...items.map((n) => entry(n, false)), ...items.map((n) => entry(n, true)));
+  return h('div', { id: 'news-ticker', class: 'ticker' }, label, h('div', { class: 'ticker-viewport' }, track));
+}
+
 function renderHome(view) {
+  if (state.settings.showNews) { view.append(newsTicker()); loadNews(); }
   const input = h('input', { type: 'text', id: 'search', placeholder: 'Cerca link e strumenti…', value: query,
     oninput: (e) => { query = e.target.value; renderHomeBody(); } });
   view.append(h('div', { class: 'search' }, icon('magnifying-glass', 'search-icon'), input, h('kbd', null, MOD_KEY)), h('div', { id: 'home-body' }));
@@ -586,16 +651,7 @@ function renderHomeBody() {
     return;
   }
 
-  const datedPages = toolPageIds().filter((id) => RECORD_TYPES[id]?.upcoming);
-  if (datedPages.length) {
-    const next = upcomingRecords(datedPages);
-    body.append(h('div', { class: 'section-title' }, 'In programma'));
-    body.append(next.length
-      ? h('div', { class: 'card records' }, next.map(({ key, r }) => recordRow(key, r, { onOpen: () => (RECORD_TYPES[key].detail ? openRecordDetail(key, r) : go(key)), showPage: true })))
-      : h('div', { class: 'empty' }, 'Niente in programma.'));
-  }
-
-  // Senza stelline si vedono tutti gli strumenti; con almeno una, solo quelli in evidenza
+  // Strumenti a tutta larghezza
   const starredTools = state.tools.filter((t) => t.home);
   body.append(h('div', { class: 'section-title' }, starredTools.length ? 'Strumenti in evidenza' : 'Strumenti'));
   body.append(state.tools.length
@@ -605,31 +661,44 @@ function renderHomeBody() {
     body.append(h('div', { class: 'hint' }, 'Usa la stellina per tenere in home solo gli strumenti principali.'));
   }
 
+  // Sotto, due colonne (una sola se lo spazio non basta): a sinistra le cose da fare, a destra appunti e snippet
+  const left = [];
+  const right = [];
+  const datedPages = toolPageIds().filter((id) => RECORD_TYPES[id]?.upcoming);
+  if (datedPages.length) {
+    const next = upcomingRecords(datedPages);
+    left.push(h('div', { class: 'section-title' }, 'In programma'), next.length
+      ? h('div', { class: 'card records' }, next.map(({ key, r }) => recordRow(key, r, { onOpen: () => (RECORD_TYPES[key].detail ? openRecordDetail(key, r) : go(key)), showPage: true })))
+      : h('div', { class: 'empty' }, 'Niente in programma.'));
+  }
+
+  const open = sortTodos(state.todos.filter((t) => !t.done)).slice(0, 5);
+  left.push(h('div', { class: 'section-title' }, 'To-do aperti'), open.length
+    ? h('div', { class: 'card' }, open.map((t) => todoRow(t, renderHomeBody)))
+    : h('div', { class: 'empty' }, 'Niente in sospeso.'));
+
+  const homeTasks = asanaState.tasks.filter((t) => state.homeAsana.includes(t.gid));
+  if (homeTasks.length) {
+    left.push(h('div', { class: 'section-title' }, 'Task Asana in evidenza'),
+      h('div', { class: 'card records' }, homeTasks.map((t) => asanaRow(t))));
+  }
+
   const me = cloudState.user?.email || '';
   const received = cloudState.connected && me ? (cloudState.sharedNotes || []).filter((n) => n.owner !== me && !n.deleted) : [];
   const homeNotes = [
     ...state.appunti.filter((a) => state.homeAppunti.includes(a.id)).map((a) => collapsibleCard(appuntoCard(a, cloudState.connected && !!me), a.id)),
     ...received.filter((n) => state.homeAppunti.includes(noteKey(n))).map((n) => collapsibleCard(sharedAppuntoCard(n), noteKey(n))),
   ];
-  if (homeNotes.length) body.append(h('div', { class: 'section-title' }, 'Appunti in evidenza'), ...homeNotes);
+  if (homeNotes.length) right.push(h('div', { class: 'section-title' }, 'Appunti in evidenza'), ...homeNotes);
 
   const homeSnippets = state.snippets.filter((s) => s.home);
   if (homeSnippets.length) {
-    body.append(h('div', { class: 'section-title' }, 'Snippet in evidenza'),
+    right.push(h('div', { class: 'section-title' }, 'Snippet in evidenza'),
       h('div', { class: 'snippet-grid' }, homeSnippets.map((s) => snippetCard(s))));
   }
 
-  const homeTasks = asanaState.tasks.filter((t) => state.homeAsana.includes(t.gid));
-  if (homeTasks.length) {
-    body.append(h('div', { class: 'section-title' }, 'Task Asana in evidenza'),
-      h('div', { class: 'card records' }, homeTasks.map((t) => asanaRow(t))));
-  }
-
-  const open = sortTodos(state.todos.filter((t) => !t.done)).slice(0, 5);
-  body.append(h('div', { class: 'section-title' }, 'To-do aperti'));
-  body.append(open.length
-    ? h('div', { class: 'card' }, open.map((t) => todoRow(t, renderHomeBody)))
-    : h('div', { class: 'empty' }, 'Niente in sospeso.'));
+  body.append(h('div', { class: 'home-cols' + (right.length ? '' : ' single') },
+    h('div', { class: 'home-col' }, ...left), right.length ? h('div', { class: 'home-col' }, ...right) : null));
 }
 
 function linkFields(l = {}) {
@@ -2912,6 +2981,41 @@ async function chooseIcon(id, dataUrl) {
 }
 
 // --- IMPOSTAZIONI
+// Scelta dei feed del ticker: quelli proposti con la spunta, più quelli aggiunti a mano (RSS/Atom o pagina che ne dichiara uno)
+function newsFeedsSettings(s, set) {
+  const toggle = (id, on) => set({ newsFeeds: on ? [...s.newsFeeds, id] : s.newsFeeds.filter((x) => x !== id) });
+  const failed = new Set(newsState.failed);
+  const warn = (source) => failed.has(source) && h('span', { class: 'tool-note news-failed' }, 'non raggiungibile');
+  const urlInput = h('input', { type: 'url', placeholder: 'Indirizzo del feed RSS o del sito (es. https://www.sito.it/feed/)' });
+  const nameInput = h('input', { type: 'text', placeholder: 'Nome (facoltativo)', style: 'flex:0 0 200px' });
+  const addBtn = h('button', { class: 'primary', onclick: async () => {
+    const url = normalizeUrl(urlInput.value.trim());
+    if (!urlInput.value.trim()) return urlInput.focus();
+    addBtn.disabled = true; addBtn.textContent = 'Verifico…';
+    const r = await window.api.newsCheck(url).catch((err) => ({ error: String(err?.message || err) }));
+    addBtn.disabled = false; addBtn.textContent = 'Aggiungi feed';
+    if (r.error) return toast(r.error);
+    if (s.newsCustom.some((f) => f.url === r.feedUrl) || NEWS_CATALOG.some((f) => f.url === r.feedUrl)) return toast('Questo feed c\'è già');
+    set({ newsCustom: [...s.newsCustom, { id: uid(), source: nameInput.value.trim() || r.title || hostOf(r.feedUrl), url: r.feedUrl }] });
+    toast(r.count ? `Feed aggiunto (${r.count === 1 ? '1 notizia recente' : `${r.count} notizie recenti`})` : 'Feed aggiunto, ma per ora non ha notizie degli ultimi 14 giorni');
+  } }, 'Aggiungi feed');
+  urlInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') addBtn.click(); });
+  const isDefault = s.newsFeeds.length === NEWS_DEFAULT_IDS.length && NEWS_DEFAULT_IDS.every((id) => s.newsFeeds.includes(id)) && !s.newsCustom.length;
+  return h('div', { class: 'card news-feeds' },
+    NEWS_CATALOG.map((f) => h('label', { class: 'tool-toggle' },
+      h('input', { type: 'checkbox', checked: s.newsFeeds.includes(f.id), onchange: (e) => toggle(f.id, e.target.checked) }),
+      h('span', null, f.label || f.source), f.note && h('span', { class: 'tool-note' }, f.note), warn(f.source))),
+    s.newsCustom.map((f) => h('div', { class: 'tool-toggle news-custom' },
+      h('input', { type: 'checkbox', checked: true, disabled: true }),
+      h('span', { title: f.url }, f.source), h('span', { class: 'tool-note' }, hostOf(f.url)), warn(f.source),
+      h('button', { class: 'icon', title: 'Togli questo feed', onclick: () => set({ newsCustom: s.newsCustom.filter((x) => x.id !== f.id) }) }, icon('xmark')))),
+    h('div', { class: 'row', style: 'margin-top:10px' }, urlInput, nameInput, addBtn),
+    h('div', { class: 'hint' }, 'Il ticker mostra gli ultimi articoli di ogni feed (fino a 6 per fonte, degli ultimi 14 giorni) e si aggiorna ogni 20 minuti. '
+      + 'Puoi incollare anche l\'indirizzo di un sito: se dichiara un feed RSS viene trovato da solo.'),
+    !isDefault && h('button', { class: 'ghost small', style: 'margin-top:8px', onclick: () => set({ newsFeeds: [...NEWS_DEFAULT_IDS], newsCustom: [] }) },
+      'Ripristina i feed predefiniti'));
+}
+
 function renderSettings(view) {
   const s = state.settings;
   const set = (patch) => { Object.assign(s, patch); save(); applyAppearance(); render(); };
@@ -2963,6 +3067,12 @@ function renderSettings(view) {
           toast(`${missing.length === 1 ? 'Aggiunto 1 link' : `Aggiunti ${missing.length} link`} in Strumenti`);
         } }, missing.length ? `Aggiungi a Strumenti (${missing.length})` : 'Già tutti in Strumenti'))),
     h('div', { class: 'hint' }, 'Si aggiungono solo i link che non hai già; quelli che hai restano come sono.'));
+
+  view.append(
+    h('div', { class: 'section-title' }, 'Notizie in home'),
+    h('div', { class: 'segmented' }, [[true, 'Mostra'], [false, 'Nascondi']].map(([on, label]) =>
+      h('button', { class: s.showNews === on ? 'active' : '', onclick: () => set({ showNews: on }) }, label))));
+  if (s.showNews) view.append(newsFeedsSettings(s, set));
 
   view.append(
     h('div', { class: 'section-title' }, 'Tema'),
@@ -3129,6 +3239,10 @@ function normalizeSettings(s) {
     extraPages: Array.isArray(s.extraPages)
       ? [...new Set(s.extraPages.map((id) => (id === 'lead' || id === 'preventivi' ? 'preventivo' : id)).filter((id) => PROFILE_PAGES[id]))] : [],
     // Fino alla 1.4 l'icona predefinita era quella rosa (iconId 'rosa' senza immagine salvata)
+    showNews: s.showNews !== false, // ticker delle notizie in home (attivo se non spento)
+    newsFeeds: Array.isArray(s.newsFeeds) ? s.newsFeeds.filter((id) => NEWS_CATALOG.some((f) => f.id === id)) : [...NEWS_DEFAULT_IDS],
+    newsCustom: (Array.isArray(s.newsCustom) ? s.newsCustom : []).filter((f) => f && /^https?:\/\//.test(f.url))
+      .map((f) => ({ id: String(f.id || uid()), source: String(f.source || ''), url: String(f.url) })),
     iconId: typeof s.iconId === 'string' && !(s.iconId === 'rosa' && !s.iconData) ? s.iconId : 'solferino',
     iconData: typeof s.iconData === 'string' && s.iconData.startsWith('data:image/') ? s.iconData : '',
   };

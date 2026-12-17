@@ -551,6 +551,20 @@
         return { error: message(err) };
       }
     },
+    news: async (feeds) => {
+      try {
+        return await api('POST', '/api/news', { feeds });
+      } catch (err) {
+        return { items: [], error: message(err) };
+      }
+    },
+    newsCheck: async (url) => {
+      try {
+        return await api('POST', '/api/news/check', { url });
+      } catch (err) {
+        return { error: message(err) };
+      }
+    },
     listApps: async () => [],
     appIcon: none,
     // Allegati dei progetti: solo nell'app desktop (sono file sul computer)

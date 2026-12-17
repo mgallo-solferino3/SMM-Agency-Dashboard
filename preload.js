@@ -13,6 +13,8 @@ contextBridge.exposeInMainWorld('api', {
   importData: () => ipcRenderer.invoke('data:import'),
   captureSite: (id, url) => ipcRenderer.invoke('sites:capture', { id, url }),
   fetchSheet: (url, key) => ipcRenderer.invoke('sheet:fetch', { url, key }),
+  news: (feeds) => ipcRenderer.invoke('news:get', feeds),
+  newsCheck: (url) => ipcRenderer.invoke('news:check', url),
   listApps: () => ipcRenderer.invoke('apps:list'),
   appIcon: (appPath) => ipcRenderer.invoke('apps:icon', appPath),
   pickAttachments: () => ipcRenderer.invoke('attachments:pick'),

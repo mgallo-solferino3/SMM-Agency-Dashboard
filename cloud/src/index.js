@@ -152,6 +152,8 @@ async function route(req, env) {
   if (p === '/api/data' && m === 'PUT') return putData(req, env, me);
 
   if (p === '/api/sheet' && m === 'POST') return json(await fetchSheet(await readJson(req)));
+  if (p === '/api/news' && m === 'POST') return json(await getNews(await readJson(req)));
+  if (p === '/api/news/check' && m === 'POST') return json(await checkNewsFeed(await readJson(req)));
   const asanaPath = p.match(/^\/api\/asana(\/[A-Za-z0-9_/]+)$/);
   if (asanaPath && (m === 'GET' || m === 'POST')) return asanaProxy(req, asanaPath[1], url.search);
 
@@ -426,6 +428,105 @@ function sheetCsvUrl(input) {
 
 const isAppsScriptUrl = (u) => u.hostname === 'script.google.com'
   && /^\/(a\/macros\/[\w.-]+|macros)\/s\/[\w-]+\/exec$/.test(u.pathname);
+
+// ---- Notizie per il ticker in home: i feed li sceglie ogni utente nelle impostazioni ----
+// Stessa logica in main.js (app desktop) e cloud/src/index.js (versione web): se cambi da una parte, cambia anche dall'altra.
+const NEWS_FETCH = (...args) => fetch(...args);
+const NEWS_PER_SOURCE = 6;
+const NEWS_MAX_AGE = 14 * 86400e3; // alcune fonti pubblicano poche volte a settimana
+const NEWS_MAX_FEEDS = 15;
+const NEWS_UA = 'Mozilla/5.0 (Solferino 3 Dashboard)';
+
+function decodeEntities(str) {
+  return str.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&(quot|apos|lt|gt|nbsp|amp|raquo|laquo|ndash|mdash|hellip);/g, (_, e) => ({ quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ',
+      amp: '&', raquo: '»', laquo: '«', ndash: '–', mdash: '—', hellip: '…' })[e])
+    .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// RSS (<item>) e Atom (<entry>); con Google News la fonte è la testata indicata nel feed
+function parseNewsFeed(xml, source) {
+  const tag = (item, name) => { const m = item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`)); return m ? decodeEntities(m[1]) : ''; };
+  const atomLink = (item) => {
+    const el = item.match(/<link\b[^>]*rel=["']alternate["'][^>]*>/) || item.match(/<link\b[^>]*href=[^>]*>/);
+    const href = el && el[0].match(/href=["']([^"']+)["']/);
+    return href ? decodeEntities(href[1]) : '';
+  };
+  const now = Date.now();
+  const blocks = [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g), ...xml.matchAll(/<entry[\s>][\s\S]*?<\/entry>/g)].map((m) => m[0]);
+  return blocks.map((item) => {
+    let title = tag(item, 'title');
+    const outlet = tag(item, 'source');
+    if (outlet && title.endsWith(` - ${outlet}`)) title = title.slice(0, -outlet.length - 3).trim();
+    const date = Date.parse(tag(item, 'pubDate') || tag(item, 'published') || tag(item, 'updated') || tag(item, 'dc:date')) || 0;
+    return { title, url: tag(item, 'link') || atomLink(item), source: source || outlet || 'Notizie', date };
+  }).filter((n) => n.title.length >= 10 && /^https?:\/\//.test(n.url) && now - n.date < NEWS_MAX_AGE && n.date <= now + 3600e3)
+    .sort((a, b) => b.date - a.date).slice(0, NEWS_PER_SOURCE);
+}
+
+const isFeedXml = (text) => /<(rss|feed|rdf:RDF)[\s>]/.test(text.slice(0, 3000));
+
+// Legge un feed; se l'indirizzo è una pagina web cerca il feed RSS/Atom che la pagina dichiara
+async function readFeed(url, discover = false) {
+  const get = async (u) => {
+    if (!/^https?:\/\//i.test(u)) throw new Error('Indirizzo non valido');
+    const res = await NEWS_FETCH(u, { headers: { 'User-Agent': NEWS_UA, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8' },
+      redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`Il sito risponde con errore ${res.status}`);
+    return (await res.text()).slice(0, 3e6);
+  };
+  let feedUrl = url;
+  let text = await get(url);
+  if (!isFeedXml(text) && discover) {
+    // Tra i feed dichiarati si preferisce quello della sezione aperta (es. /articoli/feed/), mai quello dei commenti
+    const hrefs = [...text.matchAll(/<link\b[^>]*type=["']application\/(?:rss|atom)\+xml["'][^>]*>/gi)]
+      .map((m) => m[0].match(/href=["']([^"']+)["']/i)).filter(Boolean)
+      .map((m) => new URL(decodeEntities(m[1]), url).toString()).filter((u) => !/comments/i.test(u));
+    if (!hrefs.length) throw new Error('In questa pagina non c\'è un feed RSS');
+    const path = new URL(url).pathname.replace(/\/+$/, '');
+    feedUrl = (path && hrefs.find((u) => new URL(u).pathname.startsWith(path))) || hrefs[0];
+    text = await get(feedUrl);
+  }
+  if (!isFeedXml(text)) throw new Error('L\'indirizzo non è un feed RSS');
+  const title = decodeEntities((text.match(/<title[^>]*>([\s\S]*?)<\/title>/) || ['', ''])[1]);
+  return { feedUrl, title, text };
+}
+
+// Una sola lettura di ogni feed ogni 20 minuti per tutti gli utenti (cache del Worker)
+async function getNews({ feeds } = {}) {
+  const list = (Array.isArray(feeds) ? feeds : []).filter((f) => f && typeof f.url === 'string').slice(0, NEWS_MAX_FEEDS);
+  const cache = caches.default;
+  const failed = [];
+  const lists = await Promise.all(list.map(async (f) => {
+    const source = String(f.source || '');
+    const key = `https://cache.internal/news-v2/${encodeURIComponent(source)}/${encodeURIComponent(f.url)}`;
+    const hit = await cache.match(key);
+    if (hit) return hit.json();
+    try {
+      const items = parseNewsFeed((await readFeed(f.url)).text, source);
+      await cache.put(key, new Response(JSON.stringify(items), { headers: { 'content-type': 'application/json', 'cache-control': 'max-age=1200' } }));
+      return items;
+    } catch (_) {
+      failed.push(source || f.url);
+      return [];
+    }
+  }));
+  const seen = new Set();
+  const items = lists.flat().sort((a, b) => b.date - a.date)
+    .filter((n) => { const k = n.title.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  return { items, failed };
+}
+
+async function checkNewsFeed({ url } = {}) {
+  try {
+    const { feedUrl, title, text } = await readFeed(String(url || '').trim(), true);
+    return { feedUrl, title, count: parseNewsFeed(text, title).length };
+  } catch (err) {
+    return { error: String((err && err.message) || err) };
+  }
+}
 
 async function fetchSheet({ url, key } = {}) {
   try {

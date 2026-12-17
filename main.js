@@ -702,6 +702,104 @@ async function fetchAppsScript(u, key) {
   return Array.isArray(data.rows) ? { sheets: [{ name: String(data.sheet || 'Foglio'), rows: data.rows }] } : { error: 'Risposta dello script non valida' };
 }
 
+// ---- Notizie per il ticker in home: i feed li sceglie ogni utente nelle impostazioni ----
+// Stessa logica in main.js (app desktop) e cloud/src/index.js (versione web): se cambi da una parte, cambia anche dall'altra.
+const NEWS_FETCH = httpFetch;
+const NEWS_PER_SOURCE = 6;
+const NEWS_MAX_AGE = 14 * 86400e3; // alcune fonti pubblicano poche volte a settimana
+const NEWS_MAX_FEEDS = 15;
+const NEWS_UA = 'Mozilla/5.0 (Solferino 3 Dashboard)';
+
+function decodeEntities(str) {
+  return str.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&#x([0-9a-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&(quot|apos|lt|gt|nbsp|amp|raquo|laquo|ndash|mdash|hellip);/g, (_, e) => ({ quot: '"', apos: "'", lt: '<', gt: '>', nbsp: ' ',
+      amp: '&', raquo: '»', laquo: '«', ndash: '–', mdash: '—', hellip: '…' })[e])
+    .replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
+// RSS (<item>) e Atom (<entry>); con Google News la fonte è la testata indicata nel feed
+function parseNewsFeed(xml, source) {
+  const tag = (item, name) => { const m = item.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`)); return m ? decodeEntities(m[1]) : ''; };
+  const atomLink = (item) => {
+    const el = item.match(/<link\b[^>]*rel=["']alternate["'][^>]*>/) || item.match(/<link\b[^>]*href=[^>]*>/);
+    const href = el && el[0].match(/href=["']([^"']+)["']/);
+    return href ? decodeEntities(href[1]) : '';
+  };
+  const now = Date.now();
+  const blocks = [...xml.matchAll(/<item[\s>][\s\S]*?<\/item>/g), ...xml.matchAll(/<entry[\s>][\s\S]*?<\/entry>/g)].map((m) => m[0]);
+  return blocks.map((item) => {
+    let title = tag(item, 'title');
+    const outlet = tag(item, 'source');
+    if (outlet && title.endsWith(` - ${outlet}`)) title = title.slice(0, -outlet.length - 3).trim();
+    const date = Date.parse(tag(item, 'pubDate') || tag(item, 'published') || tag(item, 'updated') || tag(item, 'dc:date')) || 0;
+    return { title, url: tag(item, 'link') || atomLink(item), source: source || outlet || 'Notizie', date };
+  }).filter((n) => n.title.length >= 10 && /^https?:\/\//.test(n.url) && now - n.date < NEWS_MAX_AGE && n.date <= now + 3600e3)
+    .sort((a, b) => b.date - a.date).slice(0, NEWS_PER_SOURCE);
+}
+
+const isFeedXml = (text) => /<(rss|feed|rdf:RDF)[\s>]/.test(text.slice(0, 3000));
+
+// Legge un feed; se l'indirizzo è una pagina web cerca il feed RSS/Atom che la pagina dichiara
+async function readFeed(url, discover = false) {
+  const get = async (u) => {
+    if (!/^https?:\/\//i.test(u)) throw new Error('Indirizzo non valido');
+    const res = await NEWS_FETCH(u, { headers: { 'User-Agent': NEWS_UA, Accept: 'application/rss+xml, application/atom+xml, application/xml, text/xml, text/html;q=0.8' },
+      redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    if (!res.ok) throw new Error(`Il sito risponde con errore ${res.status}`);
+    return (await res.text()).slice(0, 3e6);
+  };
+  let feedUrl = url;
+  let text = await get(url);
+  if (!isFeedXml(text) && discover) {
+    // Tra i feed dichiarati si preferisce quello della sezione aperta (es. /articoli/feed/), mai quello dei commenti
+    const hrefs = [...text.matchAll(/<link\b[^>]*type=["']application\/(?:rss|atom)\+xml["'][^>]*>/gi)]
+      .map((m) => m[0].match(/href=["']([^"']+)["']/i)).filter(Boolean)
+      .map((m) => new URL(decodeEntities(m[1]), url).toString()).filter((u) => !/comments/i.test(u));
+    if (!hrefs.length) throw new Error('In questa pagina non c\'è un feed RSS');
+    const path = new URL(url).pathname.replace(/\/+$/, '');
+    feedUrl = (path && hrefs.find((u) => new URL(u).pathname.startsWith(path))) || hrefs[0];
+    text = await get(feedUrl);
+  }
+  if (!isFeedXml(text)) throw new Error('L\'indirizzo non è un feed RSS');
+  const title = decodeEntities((text.match(/<title[^>]*>([\s\S]*?)<\/title>/) || ['', ''])[1]);
+  return { feedUrl, title, text };
+}
+
+const newsCache = new Map(); // indirizzo del feed → { at, items }
+
+ipcMain.handle('news:get', async (_e, feeds = []) => {
+  const list = (Array.isArray(feeds) ? feeds : []).filter((f) => f && typeof f.url === 'string').slice(0, NEWS_MAX_FEEDS);
+  const failed = [];
+  const lists = await Promise.all(list.map(async (f) => {
+    const hit = newsCache.get(f.url);
+    if (hit && Date.now() - hit.at < 20 * 60e3) return hit.items;
+    try {
+      const items = parseNewsFeed((await readFeed(f.url)).text, String(f.source || ''));
+      newsCache.set(f.url, { at: Date.now(), items });
+      return items;
+    } catch (_) {
+      failed.push(f.source || f.url);
+      return hit ? hit.items : [];
+    }
+  }));
+  const seen = new Set();
+  const items = lists.flat().sort((a, b) => b.date - a.date)
+    .filter((n) => { const k = n.title.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; });
+  return { items, failed };
+});
+
+// Prova un feed aggiunto dall'utente (accetta anche l'indirizzo di una pagina che dichiara il suo feed)
+ipcMain.handle('news:check', async (_e, url) => {
+  try {
+    const { feedUrl, title, text } = await readFeed(String(url || '').trim(), true);
+    return { feedUrl, title, count: parseNewsFeed(text, title).length };
+  } catch (err) {
+    return { error: String((err && err.message) || err) };
+  }
+});
+
 ipcMain.handle('sheet:fetch', async (_e, { url, key } = {}) => {
   try {
     const u = new URL(String(url).trim());
