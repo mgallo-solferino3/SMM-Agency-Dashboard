@@ -412,7 +412,6 @@ const COMMON_PAGES = [
 // Sezioni aggiunte dal profilo scelto nelle impostazioni
 const PROFILE_PAGES = {
   utm: { label: 'Generatore UTM', icon: 'link' },
-  calendario: { label: 'Calendario editoriale', icon: 'calendar-days' },
   palette: { label: 'Palette colori', icon: 'palette' },
   font: { label: 'Font', icon: 'font' },
   shooting: { label: 'Shooting', icon: 'camera' },
@@ -420,16 +419,14 @@ const PROFILE_PAGES = {
   preventivo: { label: 'Preventivo veloce', icon: 'file-invoice' },
   progetti: { label: 'Progetti', icon: 'folder-open' },
   scadenze: { label: 'Scadenze', icon: 'hourglass-half' },
-  sitiweb: { label: 'Siti web', icon: 'globe' },
-  rinnovi: { label: 'Rinnovi', icon: 'calendar-check' },
 };
 const PROFILES = [
-  { id: 'smm', label: 'Social Media Manager', icon: 'hashtag', pages: ['utm', 'calendario'] },
+  { id: 'smm', label: 'Social Media Manager', icon: 'hashtag', pages: ['utm'] },
   { id: 'grafico', label: 'Grafico', icon: 'pen-nib', pages: ['palette', 'font'] },
   { id: 'fotografo', label: 'Fotografo', icon: 'camera-retro', pages: ['shooting', 'pixieset'] },
   { id: 'commerciale', label: 'Commerciale', icon: 'briefcase', pages: ['preventivo'] },
   { id: 'pm', label: 'Project Manager', icon: 'list-check', pages: ['progetti', 'scadenze'] },
-  { id: 'webdev', label: 'Web Developer', icon: 'code', pages: ['sitiweb', 'rinnovi'] },
+  { id: 'webdev', label: 'Web Developer', icon: 'code', pages: [] },
 ];
 const SETTINGS_PAGE = { id: 'settings', label: 'Impostazioni', icon: 'gear' };
 const EDITABLE = new Set(['tools', 'idee', 'snippets', 'appunti', 'palette', 'pixieset']);
@@ -455,7 +452,7 @@ function renderNav() {
   nav.innerHTML = '';
   nav.append(
     ...COMMON_PAGES.map((p) => navItem(p)),
-    h('div', { class: 'nav-section' }, currentProfile().label),
+    ...(profilePages().length ? [h('div', { class: 'nav-section' }, currentProfile().label)] : []),
     ...profilePages().map((p) => navItem(p)),
     ...(extraPages().length ? [h('div', { class: 'nav-section' }, 'Altri strumenti')] : []),
     ...extraPages().map((p) => navItem(p)),
@@ -1828,21 +1825,6 @@ function snippetCard(s, drag) {
 // un clic sullo stato passa al successivo; i toni 'done' e 'ko' indicano una scheda chiusa.
 const st = (label, tone) => ({ label, tone });
 const RECORD_TYPES = {
-  calendario: {
-    singular: 'contenuto', addLabel: 'Nuovo contenuto', empty: 'Nessun contenuto in calendario.',
-    titleField: 'title', dateField: 'date', groupBy: 'month', upcoming: true,
-    meta: ['channel', 'format', 'client'],
-    fields: [
-      { name: 'date', label: 'Data di pubblicazione', type: 'date', required: true },
-      { name: 'title', label: 'Titolo o tema', required: true, placeholder: 'Es. Lancio collezione autunno' },
-      { name: 'client', label: 'Cliente' },
-      { name: 'channel', label: 'Canale', type: 'select', options: ['Instagram', 'Facebook', 'TikTok', 'LinkedIn', 'YouTube', 'Newsletter', 'Altro'] },
-      { name: 'format', label: 'Formato', type: 'select', options: ['Post', 'Carosello', 'Reel', 'Story', 'Video', 'Articolo'] },
-      { name: 'status', label: 'Stato', type: 'status' },
-      { name: 'notes', label: 'Note', type: 'textarea' },
-    ],
-    statuses: [st('Idea', 'neutral'), st('In lavorazione', 'progress'), st('Programmato', 'info'), st('Pubblicato', 'done')],
-  },
   font: {
     singular: 'font', addLabel: 'Nuovo font', empty: 'Nessun font salvato.',
     titleField: 'name', groupBy: 'category', urlField: 'url', meta: ['client'],
@@ -1900,35 +1882,8 @@ const RECORD_TYPES = {
     ],
     statuses: [st('Da fare', 'neutral'), st('In corso', 'progress'), st('Fatto', 'done')],
   },
-  sitiweb: {
-    singular: 'sito', addLabel: 'Nuovo sito', empty: 'Nessun sito.',
-    titleField: 'name', groupBy: 'status', urlField: 'url',
-    meta: ['client', 'cms', 'hosting'],
-    fields: [
-      { name: 'name', label: 'Nome del sito', required: true, placeholder: 'Es. Sito istituzionale' },
-      { name: 'client', label: 'Cliente' },
-      { name: 'url', label: 'Indirizzo', type: 'url', placeholder: 'https://…' },
-      { name: 'cms', label: 'Piattaforma', type: 'select', options: ['WordPress', 'WooCommerce', 'Shopify', 'Webflow', 'Statico', 'Su misura', 'Altro'] },
-      { name: 'hosting', label: 'Hosting', placeholder: 'Es. SiteGround, Cloudflare…' },
-      { name: 'status', label: 'Stato', type: 'status' },
-      { name: 'notes', label: 'Note (pannello admin, staging, plugin… niente password)', type: 'textarea', rows: 5 },
-    ],
-    statuses: [st('In sviluppo', 'progress'), st('Online', 'done'), st('In manutenzione', 'info'), st('Dismesso', 'ko')],
-  },
-  rinnovi: {
-    singular: 'rinnovo', addLabel: 'Nuovo rinnovo', empty: 'Nessun rinnovo.',
-    titleField: 'title', dateField: 'date', groupBy: 'month', upcoming: true,
-    meta: ['kind', 'site'],
-    fields: [
-      { name: 'date', label: 'Scadenza', type: 'date', required: true },
-      { name: 'title', label: 'Cosa', required: true, placeholder: 'Es. Dominio cliente.it' },
-      { name: 'kind', label: 'Tipo', type: 'select', options: ['Dominio', 'Hosting', 'Certificato SSL', 'Licenza plugin/tema', 'Manutenzione', 'Altro'] },
-      { name: 'site', label: 'Sito o cliente' },
-      { name: 'status', label: 'Stato', type: 'status' },
-      { name: 'notes', label: 'Note', type: 'textarea' },
-    ],
-    statuses: [st('Da rinnovare', 'neutral'), st('Avvisato il cliente', 'info'), st('Rinnovato', 'done')],
-  },
+
+
   palette: {
     singular: 'palette', addLabel: 'Nuova palette', empty: 'Nessuna palette.',
     titleField: 'name',
@@ -2969,7 +2924,7 @@ function renderSettings(view) {
       h('button', { class: 'profile-card' + (p.id === s.profile ? ' active' : ''), onclick: () => set({ profile: p.id }) },
         h('div', { class: 'profile-icon' }, icon(p.icon)),
         h('div', { class: 'profile-name' }, p.label),
-        h('div', { class: 'profile-pages' }, p.pages.map((id) => PROFILE_PAGES[id].label).join(' · '))))),
+        h('div', { class: 'profile-pages' }, p.pages.map((id) => PROFILE_PAGES[id].label).join(' · ') || 'Solo le sezioni comuni')))),
     h('div', { class: 'hint' }, `Le sezioni ${COMMON_PAGES.map((p) => p.label).join(', ')} ci sono per tutti i profili. `
       + 'Cambiando profilo i dati delle altre sezioni restano salvati.'));
 
@@ -2977,7 +2932,7 @@ function renderSettings(view) {
   const toggleExtra = (id, on) => set({ extraPages: on ? [...s.extraPages, id] : s.extraPages.filter((x) => x !== id) });
   view.append(
     h('div', { class: 'section-title' }, 'Strumenti'),
-    h('div', { class: 'tool-groups' }, PROFILES.map((p) => {
+    h('div', { class: 'tool-groups' }, PROFILES.filter((p) => p.pages.length).map((p) => {
       const own = p.id === s.profile;
       return h('div', { class: 'card tool-group' + (own ? ' own' : '') },
         h('div', { class: 'tool-group-title' }, icon(p.icon), p.label, own && h('span', { class: 'tool-group-tag' }, 'Il tuo profilo')),
@@ -3110,6 +3065,8 @@ function normalizeState(d) {
     // Fino alla 1.17 il profilo Commerciale aveva le sezioni Lead e Preventivi: i dati restano nel file
     lead: Array.isArray(d.lead) ? d.lead : [],
     preventivi: Array.isArray(d.preventivi) ? d.preventivi : [],
+    // Fino alla 1.21 c'erano Calendario editoriale, Siti web e Rinnovi: i dati restano nel file
+    ...Object.fromEntries(['calendario', 'sitiweb', 'rinnovi'].filter((k) => Array.isArray(d[k]) && d[k].length).map((k) => [k, d[k]])),
     preventivo: normalizePreventivo(d.preventivo),
     preventiviSalvati: (Array.isArray(d.preventiviSalvati) ? d.preventiviSalvati : []).filter((x) => x && x.id)
       .map((x) => ({ id: x.id, name: String(x.name || ''), date: String(x.date || ''), quote: normalizePreventivo(x.quote) })),
