@@ -242,6 +242,29 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 #nav .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #nav .nav-section { padding: 22px 14px 8px; }
 
+/* Strumenti in home in stile iPhone */
+.app-grid { display: grid; grid-template-columns: repeat(auto-fill, 92px); gap: 18px 12px; padding: 4px 0 6px; }
+.app-tile { display: flex; flex-direction: column; align-items: center; gap: 7px; cursor: pointer; outline: none; }
+.app-icon-wrap { position: relative; }
+.link-tile .badge.app-icon, .badge.app-icon {
+  width: 62px; height: 62px; border-radius: 15px; display: grid; place-items: center; overflow: hidden;
+  color: #fff; font-weight: 600; font-size: 26px;
+  box-shadow: 0 1px 2px rgba(0,0,0,.12), 0 4px 12px rgba(0,0,0,.10);
+  transition: transform .15s ease, box-shadow .15s ease;
+}
+.badge.app-icon svg { width: 52%; height: auto; max-height: 52%; }
+.badge.app-icon img { width: 62%; height: 62%; object-fit: contain; }
+.app-tile:hover .app-icon, .app-tile:focus-visible .app-icon { transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 2px 4px rgba(0,0,0,.12), 0 8px 20px rgba(0,0,0,.14); }
+.app-tile:active .app-icon { transform: scale(.94); }
+.app-name { font-size: 12.5px; line-height: 1.25; text-align: center; max-width: 92px; color: var(--text); overflow: hidden;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow-wrap: anywhere; }
+.app-tile .star-btn { position: absolute; top: -7px; right: -7px; width: 22px; height: 22px; padding: 0; border-radius: 50%;
+  display: grid; place-items: center; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 1px 3px rgba(0,0,0,.15); opacity: 0; }
+.app-tile .star-btn .fa-icon { width: 11px; height: 11px; }
+.app-tile button.star-btn, .app-tile button.star-btn.on { opacity: 0; }
+.app-tile:hover button.star-btn, .app-tile:focus-within button.star-btn { opacity: 1; }
+
 /* Idee */
 .subtabs { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
 .subtab { background: none; border: 0; padding: 8px 4px; margin-right: 14px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }

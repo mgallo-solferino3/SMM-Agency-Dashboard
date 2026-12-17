@@ -519,7 +519,8 @@ const appuntoStar = (key) => starButton(state.homeAppunti.includes(key), () => t
 const asanaStar = (t) => starButton(state.homeAsana.includes(t.gid), () => toggleIn('homeAsana', t.gid));
 
 // --- Link tile
-function linkTile(item, { sub, onEdit, onDelete, star } = {}) {
+// Icona dello strumento: immagine, emoji/testo, logo del marchio riconosciuto o iniziale su colore
+function toolBadge(item) {
   const customIcon = (item.icon || '').trim();
   const isImageIcon = /^(https?:|data:)/.test(customIcon);
   const brand = !customIcon ? brandIconFor(item) : null;
@@ -537,6 +538,11 @@ function linkTile(item, { sub, onEdit, onDelete, star } = {}) {
   } else {
     badge = h('div', { class: 'badge', style: `background:${colorFor(item.label)}` }, (item.label[0] || '?').toUpperCase());
   }
+  return badge;
+}
+
+function linkTile(item, { sub, onEdit, onDelete, star } = {}) {
+  const badge = toolBadge(item);
 
   // Profilo Chrome o browser scelto per lo strumento: si vede sotto il nome
   const profile = item.chromeProfile && chromeProfileOf(item);
@@ -556,6 +562,22 @@ function linkTile(item, { sub, onEdit, onDelete, star } = {}) {
       onDelete && h('button', { class: 'icon', title: 'Elimina', onclick: onDelete }, icon('xmark')))
   );
   return tile;
+}
+
+// Strumento in home in stile iPhone: icona grande arrotondata con il nome sotto
+function appTile(item, star) {
+  const profile = item.chromeProfile && chromeProfileOf(item);
+  const browser = !profile && item.browser && browserOf(item);
+  const open = () => window.api.openExternal(normalizeUrl(item.url), item.chromeProfile || '', item.browser || '');
+  const badge = toolBadge(item);
+  badge.classList.add('app-icon');
+  return h('div', { class: 'app-tile', role: 'button', tabindex: '0',
+    onclick: (e) => { if (e.target.closest('.star-btn')) return; open(); },
+    onkeydown: (e) => { if (e.key === 'Enter') open(); },
+    title: [item.label, item.category, item.url, profile && `Si apre con il profilo Chrome "${profileLabel(profile)}"`,
+      browser && `Si apre con ${browser.name}`].filter(Boolean).join('\n') },
+    h('div', { class: 'app-icon-wrap' }, badge, star),
+    h('div', { class: 'app-name' }, item.label));
 }
 
 // --- HOME
@@ -655,7 +677,7 @@ function renderHomeBody() {
   const starredTools = state.tools.filter((t) => t.home);
   body.append(h('div', { class: 'section-title' }, starredTools.length ? 'Strumenti in evidenza' : 'Strumenti'));
   body.append(state.tools.length
-    ? h('div', { class: 'grid' }, (starredTools.length ? starredTools : state.tools).map((t) => linkTile(t, { sub: t.category, star: toolStar(t) })))
+    ? h('div', { class: 'app-grid' }, (starredTools.length ? starredTools : state.tools).map((t) => appTile(t, toolStar(t))))
     : h('div', { class: 'empty' }, 'Nessuno strumento. Aggiungili dalla sezione Strumenti.'));
   if (state.tools.length && !starredTools.length) {
     body.append(h('div', { class: 'hint' }, 'Usa la stellina per tenere in home solo gli strumenti principali.'));
