@@ -234,12 +234,12 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 
 /* Menu laterale: solo testo nel font del logo, in maiuscolo, con un divisore tra le voci */
 #nav { gap: 0; }
-#nav .nav-item { font-family: var(--font-title); text-transform: uppercase; font-size: 18px; font-weight: 500; letter-spacing: .04em;
+#nav .nav-item { font-family: var(--font-title); text-transform: uppercase; font-size: 18px; font-weight: 100; letter-spacing: .04em;
   padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--line); line-height: 1.2; }
 #nav .nav-section + .nav-item { border-top: 1px solid var(--line); }
 #nav > .nav-item:first-child { border-top: 1px solid var(--line); }
 #nav .nav-item.nav-bottom { border-top: 1px solid var(--line); }
-#nav .nav-item.active { font-weight: 700; }
+#nav .nav-item.active { font-weight: 100; }
 #nav .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #nav .nav-section { padding: 22px 14px 8px; }
 
