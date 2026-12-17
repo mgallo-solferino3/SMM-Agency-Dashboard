@@ -232,6 +232,16 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 .news-feeds .news-failed { color: var(--danger); }
 .news-custom .icon { margin-left: auto; }
 
+/* Menu laterale: solo testo, più grande, con un divisore tra le voci */
+#nav { gap: 0; }
+#nav .nav-item { font-size: 15.5px; padding: 11px 12px 11px 14px; border-bottom: 1px solid var(--line); line-height: 1.2; }
+#nav .nav-section + .nav-item { border-top: 1px solid var(--line); }
+#nav > .nav-item:first-child { border-top: 1px solid var(--line); }
+#nav .nav-item.nav-bottom { border-top: 1px solid var(--line); }
+#nav .nav-item.active { font-weight: 600; }
+#nav .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#nav .nav-section { padding: 22px 14px 8px; }
+
 /* Idee */
 .subtabs { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
 .subtab { background: none; border: 0; padding: 8px 4px; margin-right: 14px; color: var(--muted); font-weight: 600; border-bottom: 2px solid transparent; }

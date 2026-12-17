@@ -443,7 +443,7 @@ const visiblePages = () => [...COMMON_PAGES, ...profilePages(), ...extraPages(),
 function navItem(p, extraClass = '') {
   const count = p.id === 'asana' ? asanaState.unseen.length : p.id === 'appunti' ? cloudState.unseenNotes?.length || 0 : 0;
   return h('button', { class: `nav-item${p.id === page ? ' active' : ''}${extraClass}`, onclick: () => go(p.id) },
-    h('span', { class: 'nav-icon' }, icon(p.icon)), p.label,
+    h('span', { class: 'nav-label' }, p.label),
     count > 0 && h('span', { class: 'nav-badge', title: p.id === 'asana' ? 'Task nuovi' : 'Appunti condivisi nuovi' }, count));
 }
 
