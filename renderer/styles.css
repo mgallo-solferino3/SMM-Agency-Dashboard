@@ -232,13 +232,14 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 .news-feeds .news-failed { color: var(--danger); }
 .news-custom .icon { margin-left: auto; }
 
-/* Menu laterale: solo testo, più grande, con un divisore tra le voci */
+/* Menu laterale: solo testo nel font del logo, in maiuscolo, con un divisore tra le voci */
 #nav { gap: 0; }
-#nav .nav-item { font-size: 15.5px; padding: 11px 12px 11px 14px; border-bottom: 1px solid var(--line); line-height: 1.2; }
+#nav .nav-item { font-family: var(--font-title); text-transform: uppercase; font-size: 18px; font-weight: 500; letter-spacing: .04em;
+  padding: 10px 12px 10px 14px; border-bottom: 1px solid var(--line); line-height: 1.2; }
 #nav .nav-section + .nav-item { border-top: 1px solid var(--line); }
 #nav > .nav-item:first-child { border-top: 1px solid var(--line); }
 #nav .nav-item.nav-bottom { border-top: 1px solid var(--line); }
-#nav .nav-item.active { font-weight: 600; }
+#nav .nav-item.active { font-weight: 700; }
 #nav .nav-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #nav .nav-section { padding: 22px 14px 8px; }
 
@@ -264,6 +265,17 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 .app-tile .star-btn .fa-icon { width: 11px; height: 11px; }
 .app-tile button.star-btn, .app-tile button.star-btn.on { opacity: 0; }
 .app-tile:hover button.star-btn, .app-tile:focus-within button.star-btn { opacity: 1; }
+
+/* Strumenti: profilo/browser sotto il nome, modifica come su iPhone */
+.app-sub { font-size: 10.5px; color: var(--muted); max-width: 92px; margin-top: -4px; text-align: center;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.app-delete { position: absolute; top: -7px; left: -7px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 0;
+  background: #8e8e93; display: grid; place-items: center; box-shadow: 0 1px 3px rgba(0,0,0,.25); cursor: pointer; }
+.app-delete span { width: 10px; height: 2px; border-radius: 1px; background: #fff; }
+.app-delete:hover { background: var(--danger, #e5484d); }
+.app-tile.jiggle .app-icon-wrap { animation: jiggle .3s ease-in-out infinite alternate; animation-delay: inherit; }
+@keyframes jiggle { from { transform: rotate(-1.6deg); } to { transform: rotate(1.6deg); } }
+@media (prefers-reduced-motion: reduce) { .app-tile.jiggle .app-icon-wrap { animation: none; } }
 
 /* Idee */
 .subtabs { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }

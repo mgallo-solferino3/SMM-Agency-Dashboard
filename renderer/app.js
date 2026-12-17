@@ -565,19 +565,25 @@ function linkTile(item, { sub, onEdit, onDelete, star } = {}) {
 }
 
 // Strumento in home in stile iPhone: icona grande arrotondata con il nome sotto
-function appTile(item, star) {
+// In modalità Modifica (onEdit/onDelete) le icone tremano come su iPhone: clic = modifica, "−" = elimina
+function appTile(item, star, { onEdit, onDelete } = {}) {
   const profile = item.chromeProfile && chromeProfileOf(item);
   const browser = !profile && item.browser && browserOf(item);
-  const open = () => window.api.openExternal(normalizeUrl(item.url), item.chromeProfile || '', item.browser || '');
+  const editMode = editing && (onEdit || onDelete);
+  const open = () => (editMode ? onEdit?.() : window.api.openExternal(normalizeUrl(item.url), item.chromeProfile || '', item.browser || ''));
   const badge = toolBadge(item);
   badge.classList.add('app-icon');
-  return h('div', { class: 'app-tile', role: 'button', tabindex: '0',
-    onclick: (e) => { if (e.target.closest('.star-btn')) return; open(); },
+  const del = editMode && onDelete && h('button', { class: 'app-delete', title: 'Elimina', 'aria-label': `Elimina ${item.label}`,
+    onclick: (e) => { e.stopPropagation(); onDelete(); } }, h('span', null));
+  return h('div', { class: 'app-tile' + (editMode ? ' jiggle' : ''), role: 'button', tabindex: '0',
+    style: editMode ? `animation-delay:-${(Math.random() * 0.3).toFixed(2)}s` : null,
+    onclick: (e) => { if (e.target.closest('.star-btn, .app-delete')) return; open(); },
     onkeydown: (e) => { if (e.key === 'Enter') open(); },
     title: [item.label, item.category, item.url, profile && `Si apre con il profilo Chrome "${profileLabel(profile)}"`,
       browser && `Si apre con ${browser.name}`].filter(Boolean).join('\n') },
-    h('div', { class: 'app-icon-wrap' }, badge, star),
-    h('div', { class: 'app-name' }, item.label));
+    h('div', { class: 'app-icon-wrap' }, badge, del, !editMode && star),
+    h('div', { class: 'app-name' }, item.label),
+    (profile || browser) && h('div', { class: 'app-sub' }, profile ? `👤 ${profile.name}` : `🌐 ${browser.name}`));
 }
 
 // --- HOME
@@ -800,8 +806,9 @@ function renderLinkSection(view, key, { addLabel, singular, tab }) {
   if (!cats.length) view.append(h('div', { class: 'empty' }, `Nessun${singular.endsWith('a') ? 'a' : 'o'} ${singular}.`));
   for (const cat of cats) {
     view.append(h('div', { class: 'section-title' }, cat));
-    view.append(h('div', { class: 'grid' }, list.filter((t) => t.category === cat).map((t) =>
-      linkTile(t, {
+    const tile = key === 'tools' ? (t, o) => appTile(t, o.star, o) : linkTile;
+    view.append(h('div', { class: key === 'tools' ? 'app-grid' : 'grid' }, list.filter((t) => t.category === cat).map((t) =>
+      tile(t, {
         onEdit: () => openForm({ title: `Modifica ${singular}`, fields: toolFields(t),
           onSubmit: (v) => {
             if (!v.label || !v.url) return false;
