@@ -440,9 +440,18 @@ const extraPages = () => Object.keys(PROFILE_PAGES)
 const toolPageIds = () => [...profilePages(), ...extraPages()].map((p) => p.id);
 const visiblePages = () => [...COMMON_PAGES, ...profilePages(), ...extraPages(), SETTINGS_PAGE];
 
+// Icona a linee sottili del menu (nav-icons.js); il contorno aggiunto in CSS ne regola lo spessore
+function navIcon(id) {
+  const d = typeof NAV_ICONS !== 'undefined' && NAV_ICONS[id];
+  const box = h('span', { class: 'nav-icon', 'aria-hidden': 'true' });
+  if (d) box.innerHTML = `<svg viewBox="0 0 ${NAV_ICON_SIZE} ${NAV_ICON_SIZE}"><path d="${d}"/></svg>`;
+  return box;
+}
+
 function navItem(p, extraClass = '') {
   const count = p.id === 'asana' ? asanaState.unseen.length : p.id === 'appunti' ? cloudState.unseenNotes?.length || 0 : 0;
   return h('button', { class: `nav-item${p.id === page ? ' active' : ''}${extraClass}`, onclick: () => go(p.id) },
+    navIcon(p.id),
     h('span', { class: 'nav-label' }, p.label),
     count > 0 && h('span', { class: 'nav-badge', title: p.id === 'asana' ? 'Task nuovi' : 'Appunti condivisi nuovi' }, count));
 }

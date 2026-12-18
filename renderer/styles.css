@@ -247,6 +247,14 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 #nav .nav-item.nav-bottom::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; border-top: 1px solid var(--line); }
 #nav .nav-item { position: relative; }
 #nav .nav-badge { font-family: var(--font); letter-spacing: 0; }
+#nav .nav-item { gap: 10px; letter-spacing: .05em; }
+#nav .nav-icon { width: 21px; height: 21px; flex: none; color: color-mix(in srgb, var(--text) 70%, transparent); }
+#nav .nav-icon svg { width: 100%; height: 100%; display: block; overflow: visible; }
+/* Le linee del set sono molto sottili: un contorno dello stesso colore le ispessisce */
+#nav .nav-icon path { fill: currentColor; stroke: currentColor; stroke-width: .55; stroke-linejoin: round; }
+#nav .nav-item:hover .nav-icon { color: var(--text); }
+#nav .nav-item.active .nav-icon { color: var(--accent); }
+#nav .nav-item.active .nav-icon path { stroke-width: .65; }
 
 /* Strumenti in home in stile iPhone */
 .app-grid { display: grid; grid-template-columns: repeat(auto-fill, 92px); gap: 18px 12px; padding: 4px 0 6px; }

@@ -11,7 +11,7 @@ const version = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).ver
 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(out, { recursive: true });
-for (const f of ['app.js', 'icons.js', 'fonts', 'media']) cpSync(join(root, 'renderer', f), join(out, f), { recursive: true });
+for (const f of ['app.js', 'icons.js', 'nav-icons.js', 'fonts', 'media']) cpSync(join(root, 'renderer', f), join(out, f), { recursive: true });
 for (const f of ['api.js', 'web.css']) cpSync(join(root, 'web', f), join(out, f));
 cpSync(join(root, 'build', 'icon.png'), join(out, 'icon.png'));
 
@@ -45,6 +45,7 @@ const html = readFileSync(join(root, 'renderer', 'index.html'), 'utf8')
   <link rel="manifest" href="manifest.webmanifest">`)
   .replace('<script src="icons.js"></script>', `<script src="api.js?v=${version}"></script>
   <script src="icons.js?v=${version}"></script>`)
+  .replace('<script src="nav-icons.js"></script>', `<script src="nav-icons.js?v=${version}"></script>`)
   .replace('<script src="app.js"></script>', `<script src="app.js?v=${version}"></script>`);
 if (!html.includes('api.js')) throw new Error('index.html cambiato: aggiorna build-web.mjs');
 writeFileSync(join(out, 'index.html'), html);
