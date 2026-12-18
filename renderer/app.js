@@ -544,18 +544,16 @@ function toolBadge(item) {
 function linkTile(item, { sub, onEdit, onDelete, star } = {}) {
   const badge = toolBadge(item);
 
-  // Profilo Chrome o browser scelto per lo strumento: si vede sotto il nome
-  const profile = item.chromeProfile && chromeProfileOf(item);
-  const browser = !profile && item.browser && browserOf(item);
+  // Browser scelto per lo strumento: si vede sotto il nome. L'account Google si vede solo nelle impostazioni dello strumento
+  const browser = !item.chromeProfile && item.browser && browserOf(item);
   const open = () => window.api.openExternal(normalizeUrl(item.url), item.chromeProfile || '', item.browser || '');
   const tile = h('div', { class: 'link-tile', role: 'button', tabindex: '0',
     onclick: (e) => { if (e.target.closest('.tile-actions, .star-btn')) return; open(); },
     onkeydown: (e) => { if (e.key === 'Enter') open(); },
-    title: profile ? `${item.url}\nSi apre con il profilo Chrome "${profileLabel(profile)}"`
-      : browser ? `${item.url}\nSi apre con ${browser.name}` : item.url },
+    title: browser ? `${item.url}\nSi apre con ${browser.name}` : item.url },
     badge,
     h('div', { class: 'meta' }, h('div', { class: 'name' }, item.label),
-      h('div', { class: 'sub' }, [sub || hostOf(item.url), profile && `👤 ${profile.name}`, browser && `🌐 ${browser.name}`].filter(Boolean).join(' · '))),
+      h('div', { class: 'sub' }, [sub || hostOf(item.url), browser && `🌐 ${browser.name}`].filter(Boolean).join(' · '))),
     star,
     (onEdit || onDelete) && h('div', { class: 'tile-actions' },
       onEdit && h('button', { class: 'icon', title: 'Modifica', onclick: onEdit }, icon('pen')),
@@ -567,8 +565,8 @@ function linkTile(item, { sub, onEdit, onDelete, star } = {}) {
 // Strumento in home in stile iPhone: icona grande arrotondata con il nome sotto
 // In modalità Modifica (onEdit/onDelete) le icone tremano come su iPhone: clic = modifica, "−" = elimina
 function appTile(item, star, { onEdit, onDelete } = {}) {
-  const profile = item.chromeProfile && chromeProfileOf(item);
-  const browser = !profile && item.browser && browserOf(item);
+  // L'account Google non si mostra qui: si vede solo nelle impostazioni dello strumento
+  const browser = !item.chromeProfile && item.browser && browserOf(item);
   const editMode = editing && (onEdit || onDelete);
   const open = () => (editMode ? onEdit?.() : window.api.openExternal(normalizeUrl(item.url), item.chromeProfile || '', item.browser || ''));
   const badge = toolBadge(item);
@@ -579,11 +577,10 @@ function appTile(item, star, { onEdit, onDelete } = {}) {
     style: editMode ? `animation-delay:-${(Math.random() * 0.3).toFixed(2)}s` : null,
     onclick: (e) => { if (e.target.closest('.star-btn, .app-delete')) return; open(); },
     onkeydown: (e) => { if (e.key === 'Enter') open(); },
-    title: [item.label, item.category, item.url, profile && `Si apre con il profilo Chrome "${profileLabel(profile)}"`,
-      browser && `Si apre con ${browser.name}`].filter(Boolean).join('\n') },
+    title: [item.label, item.category, item.url, browser && `Si apre con ${browser.name}`].filter(Boolean).join('\n') },
     h('div', { class: 'app-icon-wrap' }, badge, del, !editMode && star),
     h('div', { class: 'app-name' }, item.label),
-    (profile || browser) && h('div', { class: 'app-sub' }, profile ? `👤 ${profile.name}` : `🌐 ${browser.name}`));
+    browser && h('div', { class: 'app-sub' }, `🌐 ${browser.name}`));
 }
 
 // --- HOME
