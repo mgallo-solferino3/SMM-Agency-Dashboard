@@ -551,7 +551,9 @@ dialog::backdrop { background: rgba(2, 24, 43, .6); }
 .calc-row { display: grid; grid-template-columns: minmax(0, 1fr) 80px 100px 110px 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .calc-row-head { font-size: 12px; color: var(--muted); margin-bottom: 4px; }
 .calc-cost { text-align: right; font-variant-numeric: tabular-nums; }
-.calc-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+.calc-line { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+/* Cifre allineate solo negli importi: con tabular-nums anche gli spazi del testo diventano larghi */
+.calc-line b, .calc-cost { font-variant-numeric: tabular-nums; }
 .calc-line:last-child { border-bottom: 0; }
 .calc-line b { font-weight: 500; text-align: right; }
 .calc-line.muted { color: var(--muted); }
@@ -564,3 +566,61 @@ dialog::backdrop { background: rgba(2, 24, 43, .6); }
 .calc-saved-name { min-width: 0; display: flex; flex-direction: column; }
 .calc-saved-name b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .calc-saved-name span { font-size: 12px; color: var(--muted); }
+
+/* ---------- Rifiniture interfaccia ---------- */
+
+/* Pulsante della barra in alto allineato al contenuto anche quando compare la barra di scorrimento */
+.view { scrollbar-gutter: stable; }
+.topbar { padding-right: 42px; }
+
+/* Barre di scorrimento sottili nei colori del tema */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: color-mix(in srgb, var(--text) 18%, transparent); border: 3px solid transparent; background-clip: padding-box; border-radius: 10px; }
+::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb, var(--accent) 60%, transparent); }
+::-webkit-scrollbar-corner { background: transparent; }
+
+/* Transizioni morbide al passaggio del mouse */
+.nav-item, button.primary, button.ghost, button.icon, .chip, .subtab, .segmented button,
+.link-tile, .card, .site-card, .profile-card, .palette-swatch, .icon-choice, .status {
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, filter .15s ease;
+}
+button.primary:active, button.ghost:active { transform: translateY(1px); }
+button:disabled { cursor: default; }
+button.primary:disabled, button.ghost:disabled { opacity: .45; filter: none; transform: none; }
+
+/* Contorno visibile per chi usa la tastiera */
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input:focus-visible, textarea:focus-visible, select:focus-visible, .rte-content:focus-visible { outline: none; }
+
+/* Link nei testi nel colore principale */
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+.ticker-item { color: var(--text); }
+
+/* Filtri (ordina per, tutti/miei, preset UTM) nello stile dei pulsanti */
+.chips > button.chip { font-size: 10.5px; font-weight: 500; text-transform: uppercase; letter-spacing: .12em; padding: 5px 11px; }
+.chips > button.chip.active { background: var(--accent); border-color: var(--accent); color: var(--on-accent, #fff); }
+.todo-sort > span { font-size: 10.5px; text-transform: uppercase; letter-spacing: .22em; margin-right: 6px; }
+
+/* Selezione testo e caselle nel colore principale */
+::selection { background: color-mix(in srgb, var(--accent) 30%, transparent); }
+input[type=checkbox], input[type=radio] { accent-color: var(--accent); }
+
+/* Comparsa morbida di pagine e finestre */
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.view.page-enter > * { animation: fade-up .22s ease both; }
+dialog[open] { animation: fade-up .18s ease both; }
+dialog[open]::backdrop { animation: fade-in .18s ease both; }
+@keyframes fade-in { from { opacity: 0; } }
+.toast:not([hidden]) { animation: toast-in .2s ease both; }
+@keyframes toast-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+@media (prefers-reduced-motion: reduce) {
+  .view.page-enter > *, dialog[open], dialog[open]::backdrop, .toast:not([hidden]) { animation: none; }
+}
+
+/* Etichette della news: più leggibili sul tema scuro */
+@media (prefers-color-scheme: dark) {
+  .ticker-source { color: color-mix(in srgb, var(--accent) 55%, #fff); }
+  .tone-info { color: color-mix(in srgb, var(--accent) 55%, #fff); }
+}

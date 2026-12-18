@@ -471,6 +471,7 @@ function go(id) {
   render();
 }
 
+let lastRenderedPage = null;
 function render() {
   // Cambiando profilo la sezione aperta potrebbe non esserci più
   let meta = visiblePages().find((p) => p.id === page);
@@ -486,6 +487,9 @@ function render() {
   view.classList.toggle('editing', editing);
   view.classList.toggle('is-home', page === 'home');
   view.innerHTML = '';
+  // Animazione di comparsa solo cambiando sezione, non a ogni aggiornamento della stessa pagina
+  view.classList.toggle('page-enter', page !== lastRenderedPage);
+  lastRenderedPage = page;
   const renderers = { home: renderHome, tools: renderTools, idee: renderIdee, todos: renderTodos,
     appunti: renderAppunti, utm: renderUtm, snippets: renderSnippets, preventivo: renderPreventivo,
     palette: renderPalette, pixieset: renderPixieset, asana: renderAsana, settings: renderSettings };
@@ -1776,7 +1780,8 @@ function renderPreventivo(view) {
     q.items.forEach((x, i) => { if (costCells[i]) costCells[i].textContent = formatMoney(t.itemCost(x)); });
     const o = other();
     const val = (v) => (o ? `${formatMoney(v)}  ·  ${o[0].toLowerCase()} ${formatMoney(v * o[1])}` : formatMoney(v));
-    sumBox.replaceChildren(
+    // Le righe facoltative valgono false quando mancano: replaceChildren le scriverebbe come testo "false"
+    sumBox.replaceChildren(...[
       line(`Costo interno (${t.hours.toLocaleString('it-IT')} h)`, val(t.cost), 'muted'),
       line(`Margine ${fmtPct(Math.min(pct(q.margin), 0.99))}`, val(t.price - t.cost), 'muted'),
       line('Prezzo di listino', val(t.price)),
@@ -1784,7 +1789,8 @@ function renderPreventivo(view) {
       line('Imponibile', val(t.net), 'strong'),
       line(`IVA ${fmtPct(pct(q.vat))}`, val(t.vat)),
       line(o ? `Totale ${periodLabel().toLowerCase()} IVA inclusa` : 'Totale IVA inclusa', val(t.total), 'total'),
-      pct(q.discount) > 0 && line('Margine effettivo dopo lo sconto', fmtPct(t.realMargin), 'muted'));
+      pct(q.discount) > 0 && line('Margine effettivo dopo lo sconto', fmtPct(t.realMargin), 'muted'),
+    ].filter(Boolean));
     const gross = num(scorporo);
     const net = gross / (1 + pct(q.vat));
     scorporoOut.replaceChildren(line('Imponibile', formatMoney(net)), line(`IVA ${fmtPct(pct(q.vat))}`, formatMoney(gross - net)));
