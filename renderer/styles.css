@@ -232,10 +232,10 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 .news-feeds .news-failed { color: var(--danger); }
 .news-custom .icon { margin-left: auto; }
 
-/* Menu laterale: testo nel font del logo, in maiuscolo. Spessore medio e voci distanziate
+/* Menu laterale: testo nel font dell'app (Fustat), maiuscole e minuscole; voci distanziate
    (senza divisori tra una voce e l'altra) per leggerlo a colpo d'occhio */
 #nav { gap: 2px; }
-#nav .nav-item { font-family: var(--font-title); text-transform: uppercase; font-size: 17px; font-weight: 400; letter-spacing: .07em;
+#nav .nav-item { font-size: 15.5px; font-weight: 500;
   line-height: 1.2; padding: 8px 12px 8px 13px; border-left: 3px solid transparent;
   color: color-mix(in srgb, var(--text) 86%, transparent); }
 #nav .nav-item:hover { color: var(--text); background: color-mix(in srgb, var(--accent) 10%, transparent); }
@@ -247,7 +247,7 @@ button.star-btn.on, button.star-btn.on:hover { color: #f5b301; opacity: 1; }
 #nav .nav-item.nav-bottom::before { content: ""; position: absolute; left: 0; right: 0; top: -8px; border-top: 1px solid var(--line); }
 #nav .nav-item { position: relative; }
 #nav .nav-badge { font-family: var(--font); letter-spacing: 0; }
-#nav .nav-item { gap: 10px; letter-spacing: .05em; }
+#nav .nav-item { gap: 11px; }
 #nav .nav-icon { width: 21px; height: 21px; flex: none; color: color-mix(in srgb, var(--text) 70%, transparent); }
 #nav .nav-icon svg { width: 100%; height: 100%; display: block; overflow: visible; }
 /* Le linee del set sono molto sottili: un contorno dello stesso colore le ispessisce */
